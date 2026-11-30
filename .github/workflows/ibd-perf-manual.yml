@@ -234,7 +234,7 @@ jobs:
           [ -n "$REQUESTED_REF" ] || { echo "::error::requested ref is empty" >&2; exit 1; }
 
       - name: Checkout
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.resolve-source.outputs.resolved_sha }}
           fetch-depth: 1
@@ -266,7 +266,7 @@ jobs:
       # the workflow's helpers. Keep them at the exact revision that supplied
       # this workflow.
       - name: Checkout workflow support
-        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.workflow_sha }}
           path: .workflow-support
@@ -276,7 +276,7 @@ jobs:
             ci
 
       - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.10"
 
@@ -573,7 +573,7 @@ jobs:
         id: upload_perf_summary_artifact
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ibd-perf-${{ github.run_id }}-summary
           path: |
@@ -592,7 +592,7 @@ jobs:
         id: upload_perf_benchmark_artifacts
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ibd-perf-${{ github.run_id }}-bench
           path: |
@@ -611,7 +611,7 @@ jobs:
         id: upload_perf_replay_artifacts
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ibd-perf-${{ github.run_id }}-replay
           path: |
@@ -630,7 +630,7 @@ jobs:
         id: retry_perf_replay_artifacts
         if: always() && steps.upload_perf_replay_artifacts.outcome != 'success'
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ibd-perf-${{ github.run_id }}-replay
           path: |
@@ -649,7 +649,7 @@ jobs:
         id: upload_perf_network_artifacts
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ibd-perf-${{ github.run_id }}-network
           path: |
