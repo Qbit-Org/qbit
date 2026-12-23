@@ -348,9 +348,10 @@ be unsigned, and their work lands through `squash-sign`.
 `public-maintenance-1.1.0`, applied from that branch's
 `.github/rulesets/1.1.0.json`, which only that line holds. It allows squash
 and rebase merges only, and requires linear history. A merge of one line into
-`1.1.0`, which lands with a merge commit, therefore needs that file changed on
-`1.1.0`, and the ruleset applied from it, first. Required Merge Gate checks the
-file for this policy, so the same pull request changes that check and its test.
+`1.1.0`, or a two-commit subtree update there, lands with a merge commit, and
+therefore needs that file changed on `1.1.0`, and the ruleset applied from it,
+first. Required Merge Gate checks the file for this policy, so the same pull
+request changes that check and its test.
 
 The rule checks commits when they reach a protected branch, not while they sit
 on a pull request branch:
