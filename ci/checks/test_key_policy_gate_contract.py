@@ -230,7 +230,11 @@ class GateCodeTest(unittest.TestCase):
         os.chdir(REPO_ROOT)
         try:
             self.assertIn(key_policy_gate.GATE_WORKFLOW, key_policy_gate.workflow_files("HEAD"))
-            key_policy_gate.check_gate_check_name("HEAD", [])
+            # A changed workflow must also declare its permissions. These two
+            # differ from 1.x.x, so a sync of 1.1.0 into it would change them.
+            key_policy_gate.check_gate_check_name(
+                "HEAD", [".github/workflows/ci-nightly-heavy.yml", ".github/workflows/ci-pq.yml"]
+            )
         finally:
             os.chdir(previous)
 

@@ -249,8 +249,8 @@ exactly, a combination may also leave it empty, and a computed value or
 matrix stands for any text. It also refuses `checks: write`,
 `statuses: write` and `write-all`, and a workflow the pull request adds or
 changes must declare its token permissions, for itself or for every job.
-`ci-nightly-heavy.yml` and `lint-image-prewarm.yml` declare none yet, so the
-pull request that next changes either must add them. A workflow there must be
+`lint-image-prewarm.yml` declares none yet, so the pull request that next
+changes it must add them. A workflow there must be
 a regular file. The gate refuses all of this by itself: no approval allows it,
 and none is needed for a workflow that passes. This is a defence in
 depth, not a guarantee: a required check is matched by name and app, so any

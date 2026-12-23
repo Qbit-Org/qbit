@@ -1233,7 +1233,7 @@ jobs:
   pq-unit:
     name: 'PQ unit tests'
     needs: classify-changes
-    if: ${{ needs.classify-changes.outputs.pq_unit_required == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft != true) }}
+    if: ${{ needs.classify-changes.outputs.pq_unit_required == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && needs.classify-changes.outputs.tree_pass_skip != 'true' }}
     uses: ./.github/workflows/ci-pq.yml
     with:
       source_ref: ${{ github.sha }}
@@ -1249,7 +1249,7 @@ jobs:
   pq-functional:
     name: 'PQ functional tests'
     needs: classify-changes
-    if: ${{ needs.classify-changes.outputs.pq_functional_required == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft != true) }}
+    if: ${{ needs.classify-changes.outputs.pq_functional_required == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft != true) && needs.classify-changes.outputs.tree_pass_skip != 'true' }}
     uses: ./.github/workflows/ci-pq.yml
     with:
       source_ref: ${{ github.sha }}
@@ -1352,8 +1352,8 @@ jobs:
           }
 
           # A job that only some changes need may be skipped only when the
-          # classifier says this change does not need it; a missing or other
-          # classifier output fails.
+          # classifier says this change does not need it, or when the pass marker
+          # skipped it; a missing or other classifier output fails.
           check_required_result() {
             local name="$1"
             local output="$2"
@@ -1362,7 +1362,7 @@ jobs:
 
             case "${required}" in
               true)
-                check_result "${name}" "${result}"
+                check_job "${name}" "${result}"
                 ;;
               false)
                 echo "${name}: ${result} (not required for this change)"
@@ -1435,6 +1435,8 @@ jobs:
       - lint-commit-range
       - public-docs-lint
       - rpc-docs
+      - pq-unit
+      - pq-functional
       - full-validation-gate
     if: ${{ always() && github.event_name == 'pull_request' && needs.classify-changes.outputs.profile == 'source' && needs.classify-changes.outputs.tree_pass_skip == 'false' && needs.full-validation-gate.result == 'success' }}
     steps:
@@ -1456,6 +1458,8 @@ jobs:
             --event "${EVENT_NAME}" \
             --needs-json "${NEEDS_JSON}" \
             --classify-job classify-changes \
+            --optional-job pq-unit=pq_unit_required \
+            --optional-job pq-functional=pq_functional_required \
             --run-id "${GITHUB_RUN_ID}" \
             --run-attempt "${GITHUB_RUN_ATTEMPT}" \
             --sha "${GITHUB_SHA}" \

@@ -12,7 +12,8 @@
 #   That caller lands on main after this part merges;
 # - Full Validation (ci.yml) calls it with aarch64-unit, macos-arm64-unit and
 #   macos-x86_64-unit, and in a second call with pq-functional, for every change
-#   that ci/checks/classify_merge_profile.py says needs them.
+#   that ci/checks/classify_merge_profile.py says needs them, unless the same
+#   tree already passed (doc/development/ci-same-tree-skip.md).
 # The workflow_dispatch trigger below stays for when this file is on main itself;
 # until then GitHub rejects gh workflow run ci-pq.yml.
 # Jobs: aarch64-unit, s390x-unit (big-endian, emulated), macos-arm64-unit,
@@ -238,7 +239,9 @@ jobs:
               summary.write(f"\nSelected jobs: {', '.join(selected) or 'none'} (jobs input: {raw.strip() or 'all'})\n")
 
   unit:
-    name: ${{ matrix.name }}
+    # The fixed prefix keeps a name that the matrix computes from ever equalling
+    # a required check's name (ci/release/key_policy_gate.py refuses it).
+    name: PQ ${{ matrix.name }}
     needs: resolve-source
     if: ${{ needs.resolve-source.outputs.matrix_count != '0' }}
     runs-on: ${{ matrix.runs-on }}

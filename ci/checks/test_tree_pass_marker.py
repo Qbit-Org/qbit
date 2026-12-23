@@ -84,7 +84,7 @@ SKIPPING_WORKFLOWS = {
         "unmarked": {"test-each-commit", "macos-native-arm64"},
         "always": {"lint-commit-range"},
         "merge_ref": True,
-        "optional": {},
+        "optional": {"pq-unit": "pq_unit_required", "pq-functional": "pq_functional_required"},
     },
     ".github/workflows/core-checks.yml": {
         "gate": "core-checks-gate",
@@ -105,6 +105,7 @@ def marked_jobs(path: str) -> set[str]:
 GATE_WORKFLOW = ".github/workflows/required-merge-gate.yml"
 NEVER_SKIPPING_WORKFLOWS = (
     ".github/workflows/ci-nightly-heavy.yml",
+    ".github/workflows/ci-pq.yml",
     ".github/workflows/ibd-perf-manual.yml",
     ".github/workflows/rpc-perf-manual.yml",
     ".github/workflows/key-policy-gate.yml",
@@ -2027,8 +2028,8 @@ class WorkflowRun:
 
     def __init__(self, test: unittest.TestCase, hub: GitHub, workflow_path: str, *, run_id: int, event: str,
                  merge: str, head: str, labels: tuple[str, ...] = (), draft: bool = False, attempt: int = 1,
-                 base_ref: str = BASE_BRANCH, pr: int = PR, mainnet: str = "true", lookup_fails: bool = False,
-                 job_results: dict[str, str] | None = None, merge_ref_at_save: str | None = None,
+                 base_ref: str = BASE_BRANCH, pr: int = PR, mainnet: str = "true", pq: str = "true",
+                 lookup_fails: bool = False, job_results: dict[str, str] | None = None, merge_ref_at_save: str | None = None,
                  save_conclusion: str | None = None) -> None:
         self.test = test
         self.hub = hub
@@ -2043,6 +2044,7 @@ class WorkflowRun:
         self.head = head
         self.pr = pr
         self.mainnet = mainnet
+        self.pq = pq
         self.lookup_fails = lookup_fails
         self.job_results = job_results or {}
         self.merge_ref_at_save = merge_ref_at_save
@@ -2125,6 +2127,9 @@ class WorkflowRun:
         outputs.update({"profile": "source", "source_validation_required": "true"})
         if "mainnet_publish_gate_required" in job["outputs"]:
             outputs["mainnet_publish_gate_required"] = self.mainnet
+        for output in ("pq_unit_required", "pq_functional_required"):
+            if output in job["outputs"]:
+                outputs[output] = self.pq
         return outputs
 
     def run(self) -> "WorkflowRun":
@@ -2628,6 +2633,26 @@ class WorkflowSimulationTest(RepositoryTestCase):
         self.assertSkipped(self.run_workflow(path, 231, self.repo.amended_merge, self.repo.amended,
                                              base_ref="0.1.x", mainnet="false"))
 
+    def test_full_validation_of_a_change_that_needs_no_pq_job_saves(self) -> None:
+        # The PQ jobs are skipped by design unless the classifier asks for them.
+        path = ".github/workflows/ci.yml"
+        run = self.run_workflow(path, 232, self.repo.merge, self.repo.head, pq="false")
+        for job in ("pq-unit", "pq-functional"):
+            self.assertEqual(run.results[job], "skipped")
+        self.assertEqual(run.gate_result, "success", run.log)
+        self.assertIsNotNone(run.saved, run.log)
+        self.assertSkipped(self.run_workflow(path, 233, self.repo.amended_merge, self.repo.amended, pq="false"))
+
+    def test_a_required_pq_job_that_did_not_pass_saves_nothing(self) -> None:
+        path = ".github/workflows/ci.yml"
+        for job in ("pq-unit", "pq-functional"):
+            for result in ("skipped", "failure", "cancelled"):
+                with self.subTest(job=job, result=result):
+                    self.hub = self.new_hub()
+                    run = self.run_workflow(path, 234, self.repo.merge, self.repo.head, job_results={job: result})
+                    self.assertNotEqual(run.gate_result, "success", run.log)
+                    self.assertIsNone(run.saved)
+
     def test_a_draft_saves_only_what_it_ran(self) -> None:
         # Full Validation skips its jobs and its gate for a draft, so a draft
         # saves no Full Validation marker. Core Checks runs in full for a
@@ -2724,7 +2749,7 @@ class WiringTest(unittest.TestCase):
                     with self.subTest(workflow=path, job=name, skip=skip):
                         classify = {"result": "success", "outputs": {
                             "tree_pass_skip": skip, "source_validation_required": "true", "profile": "source",
-                            "mainnet_publish_gate_required": "true"}}
+                            **{output: "true" for output in config["optional"].values()}}}
                         needs = job.get("needs") or []
                         needs = [needs] if isinstance(needs, str) else needs
                         context = {
@@ -2904,6 +2929,10 @@ class WiringTest(unittest.TestCase):
             self.assertEqual(len(leaves), len(gate["needs"]) - 1, step["env"])
             always = [name for name, binding in step["env"].items()
                       if binding in [results[job] for job in config["always"]]]
+            optional = [name for name, binding in step["env"].items()
+                        if binding in [f"${{{{ needs.{CLASSIFY_JOB}.outputs.{output} }}}}"
+                                       for output in config["optional"].values()]]
+            self.assertEqual(len(optional), len(config["optional"]))
             self.assertEqual(len(always), len(config["always"]))
 
             def run_gate(event: str, skip: str, **overrides: str) -> tuple[int, str]:
@@ -2912,7 +2941,7 @@ class WiringTest(unittest.TestCase):
                     "needs": {
                         CLASSIFY_JOB: {"result": "success", "outputs": {
                             "tree_pass_skip": skip, "source_validation_required": "true", "profile": "source",
-                            "mainnet_publish_gate_required": "true"}},
+                            **{output: "true" for output in config["optional"].values()}}},
                         **{name: {"result": "skipped" if skip == "true" and name not in config["always"] else "success",
                                   "outputs": {}}
                            for name in gate["needs"] if name != CLASSIFY_JOB},
@@ -2960,7 +2989,8 @@ class WiringTest(unittest.TestCase):
             for profile in ("public-docs", "rpc-docs", "release-policy", "github-metadata"):
                 with self.subTest(workflow=path, case="not source", profile=profile):
                     code, output = run_gate("pull_request", "false", SOURCE_VALIDATION_REQUIRED="false",
-                                            VALIDATION_PROFILE=profile, MAINNET_PUBLISH_GATE_REQUIRED="false",
+                                            VALIDATION_PROFILE=profile,
+                                            **{name: "false" for name in optional},
                                             **{leaf: "skipped" for leaf in leaves})
                     self.assertEqual(code, 0, output)
                     self.assertIn(f"Validation profile {profile} does not require", output)

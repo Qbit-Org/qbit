@@ -131,8 +131,8 @@ PQ_UNIT_FILES = frozenset(
         "src/util/CMakeLists.txt",
         "test/CMakeLists.txt",
         # The jobs and the gate: this classifier, the workflows that run it and
-        # the PQ jobs, the scripts and evidence check of those jobs, and the
-        # tests of that wiring.
+        # the PQ jobs, the scripts and evidence check of those jobs, the
+        # same-tree skip that can skip them, and the tests of that wiring.
         ".github/workflows/ci-pq.yml",
         ".github/workflows/ci.yml",
         ".github/workflows/core-checks.yml",
@@ -143,6 +143,8 @@ PQ_UNIT_FILES = frozenset(
         "ci/checks/test_classify_merge_profile.py",
         "ci/checks/test_mlkem_build_policy.py",
         "ci/checks/test_pq_merge_gate_contract.py",
+        "ci/checks/test_tree_pass_marker.py",
+        "ci/checks/tree_pass_marker.py",
         "ci/test/00_setup_env_mac_native_pq.sh",
         "ci/test/00_setup_env_native_aarch64_pq.sh",
         "ci/test/00_setup_env_s390x_unit.sh",

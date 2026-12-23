@@ -21,7 +21,8 @@ tests run the real pieces of that chain:
   the pq-functional job of ci.yml does the same with pq-functional alone and
   pq_functional_required;
 * full-validation-gate's shell accepts a skipped call only when the classifier
-  says it is not required, and fails on a missing classifier output;
+  says it is not required, and fails on a missing classifier output (a call
+  skipped because the same tree already passed is test_tree_pass_marker.py's);
 * a pull request's changed files reach each job's if and the gate's env
   through classify-changes' outputs;
 * Full Validation, the Required Merge Gate and Core Checks list the changed
@@ -154,8 +155,12 @@ OTHER_GATE_RESULTS = {
     "WINDOWS_NATIVE_TEST_RESULT": "success",
     "CI_MATRIX_RESULT": "success",
     "LINT_RESULT": "success",
+    "LINT_COMMIT_RANGE_RESULT": "success",
     "PUBLIC_DOCS_LINT_RESULT": "success",
     "RPC_DOCS_RESULT": "success",
+    # A run that the pass marker did not skip.
+    "EVENT_NAME": "pull_request",
+    "TREE_PASS_SKIP": "false",
 }
 # The PQ jobs, not required and skipped.
 PQ_GATE_DEFAULTS = {env: value for caller in CALLERS.values()

@@ -57,6 +57,7 @@ document describes the repository after the operator applies these templates.
 | `.github/rulesets/0.1.x.json` | `refs/heads/0.1.x` | Restrict branch creation to bypass actors, require pull requests, one approval, resolved conversations, the squash and merge-commit merge methods, `Required Merge Gate`, block deletion, and block non-fast-forward updates. Do not require the branch to be up to date before merging. |
 | `.github/rulesets/1.0.0.json` | `refs/heads/1.0.0` | Restrict branch creation to bypass actors, require pull requests, one approval, resolved conversations, the squash and merge-commit merge methods, `Required Merge Gate`, block deletion, and block non-fast-forward updates. Do not require the branch to be up to date before merging. |
 | `.github/rulesets/1.x.x.json` | `refs/heads/1.x.x` | Restrict branch creation to bypass actors, require pull requests, one approval, resolved conversations, the squash and merge-commit merge methods, `Required Merge Gate` and `Key Policy Gate (1.x.x)` (GitHub Actions, integration 15368), code-owner review, block deletion, and block non-fast-forward updates. Require the branch to be up to date before merging. |
+| `.github/rulesets/1.1.0.json` | `refs/heads/1.1.0` | On the `1.1.0` branch only. Restrict branch creation to bypass actors, require pull requests, one approval, resolved conversations, the squash and rebase merge methods, linear history, `Required Merge Gate`, block deletion, and block non-fast-forward updates. Do not require the branch to be up to date before merging. |
 | `.github/rulesets/signed-commits.json` | `refs/heads/main`, `refs/heads/0.1.x`, `refs/heads/1.0.0`, `refs/heads/1.1.0`, `refs/heads/1.x.x` | Require a verified signature on every commit pushed to these branches, with no bypass actors. See [Signed Commits](#signed-commits). |
 | `.github/rulesets/required-checks.json` | `refs/heads/1.x.x`, `refs/heads/1.0.0`, `refs/heads/0.1.x` | Require `signed-landing` (GitHub Actions, integration 15368), not strict and not enforced when a branch is created, and pull requests with the squash and merge-commit merge methods and no approval, with no bypass actors. Applied last; see [Signed Landing Check](#signed-landing-check). |
 | `.github/rulesets/release-tags-v-creation.json` | `refs/tags/v*` | Restrict tag creation to organization admins and the release-maintainers team. |
@@ -68,7 +69,8 @@ document describes the repository after the operator applies these templates.
 After the operator applies these templates, pull requests merge with a squash
 merge or a merge commit, and rebase merges are disabled. The branch rulesets
 allow the same two methods and do not require linear history, which a merge
-commit cannot satisfy.
+commit cannot satisfy. `1.1.0` is the exception: its ruleset keeps squash and
+rebase merges with linear history.
 
 An ordinary pull request lands with GitHub's squash merge. Before it merges, a
 maintainer squashes it into one commit and signs that commit with their own
@@ -344,10 +346,11 @@ be unsigned, and their work lands through `squash-sign`.
 
 `1.1.0` has its own branch ruleset beside the signature rule:
 `public-maintenance-1.1.0`, applied from that branch's
-`.github/rulesets/1.1.0.json`, not from the templates here. It allows squash
+`.github/rulesets/1.1.0.json`, which only that line holds. It allows squash
 and rebase merges only, and requires linear history. A merge of one line into
 `1.1.0`, which lands with a merge commit, therefore needs that file changed on
-`1.1.0`, and the ruleset applied from it, first.
+`1.1.0`, and the ruleset applied from it, first. Required Merge Gate checks the
+file for this policy, so the same pull request changes that check and its test.
 
 The rule checks commits when they reach a protected branch, not while they sit
 on a pull request branch:
@@ -651,7 +654,7 @@ The required merge gate has five validation profiles:
 | Release-policy validation | Pull requests whose changed paths are only release policy or trusted release reference files. | Run `git diff --check`, release publisher and validator tests for touched publication or validator files, `bash -n` for publisher changes, and operator key metadata validation when operator keys are touched. |
 | RPC docs validation | Pull requests whose changed paths are only RPC documentation pipeline files. | Run `git diff --check`, RPC docs unit tests, and require the existing `rpc-docs` build check. |
 | Public docs validation | Pull requests whose changed paths are only public-facing documentation and release notes. | Run `git diff --check` and require the existing `public-docs-lint` check. |
-| GitHub metadata validation | Pull requests whose changed paths are only public ruleset templates, repository settings, issue/PR templates, and the docs that explain those settings. | Run `git diff --check`, parse ruleset and repository-settings JSON, assert the public branch rulesets' required checks (`Required Merge Gate`; `Key Policy Gate (main)` or `Key Policy Gate (1.x.x)` with code-owner review on `main` and `1.x.x`), that `signed-landing` is required only by `required-checks.json`, on exactly `0.1.x`, `1.0.0` and `1.x.x`, from GitHub Actions, with no bypass actors and no approval, their merge methods (squash and merge commit, no linear history), extra approval for unattributed changes, and the merge-method settings (squash merges and merge commits, no rebase merges), and best-effort parse issue template YAML when PyYAML is available. |
+| GitHub metadata validation | Pull requests whose changed paths are only public ruleset templates, repository settings, issue/PR templates, and the docs that explain those settings. | Run `git diff --check`, parse ruleset and repository-settings JSON, assert the public branch rulesets' required checks (`Required Merge Gate`; `Key Policy Gate (main)` or `Key Policy Gate (1.x.x)` with code-owner review on `main` and `1.x.x`), that `signed-landing` is required only by `required-checks.json`, on exactly `0.1.x`, `1.0.0` and `1.x.x`, from GitHub Actions, with no bypass actors and no approval, their merge methods (squash and merge commit, no linear history; squash and rebase with linear history for `1.1.0`), extra approval for unattributed changes, and the merge-method settings (squash merges and merge commits, no rebase merges), and best-effort parse issue template YAML when PyYAML is available. |
 
 The lightweight profiles are intentionally narrow. The release-policy allowlist
 is:

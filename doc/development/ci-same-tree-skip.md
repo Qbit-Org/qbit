@@ -139,9 +139,12 @@ hold:
 
 - every job the marker stands for succeeded: classification, every expensive
   job, the jobs the marker never skips (`lint commit range`,
-  `same-tree skip contract`) and the gate. The one exception is Core Checks'
-  mainnet posture job, which may be skipped, but only when classification said
-  that the target branch does not need it (`0.1.x`);
+  `same-tree skip contract`) and the gate. The exceptions are jobs that
+  classification said the change does not need: Core Checks' mainnet posture
+  job (not needed into `0.1.x`), and Full Validation's PQ unit and PQ
+  functional jobs (needed only for the paths that
+  `ci/checks/classify_merge_profile.py` lists for them). Only then may one of
+  them be skipped;
 - the run's own skip decision was `false`, so a marker skip never saves;
 - the checked-out commit under test still has the keyed tree;
 - for Full Validation only, the pull request's merge ref, fetched at the end of

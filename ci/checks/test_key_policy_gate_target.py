@@ -1191,7 +1191,7 @@ class BranchRulesetStepTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_a_template_without_extra_approval_for_unattributed_changes_fails(self) -> None:
-        for name in ("main.json", "1.x.x.json", "1.0.0.json", "0.1.x.json"):
+        for name in ("main.json", "1.x.x.json", "1.1.0.json", "1.0.0.json", "0.1.x.json"):
             with self.subTest(template=name), tempfile.TemporaryDirectory() as tmp:
                 rulesets = self.copy_rulesets(Path(tmp))
                 data = json.loads((rulesets / name).read_text(encoding="utf8"))
@@ -1230,8 +1230,28 @@ class BranchRulesetStepTest(unittest.TestCase):
                 self.edit_json(rulesets / name, lambda data: data["rules"].append({"type": "required_linear_history"}))
                 self.assert_step_fails(rulesets, "required_linear_history must be absent")
 
+    def test_1_1_0_keeps_squash_and_rebase_merges_with_linear_history(self) -> None:
+        def set_methods(methods):
+            def edit(data):
+                for rule in data["rules"]:
+                    if rule["type"] == "pull_request":
+                        rule["parameters"]["allowed_merge_methods"] = methods
+            return edit
+
+        def drop_linear_history(data):
+            data["rules"] = [rule for rule in data["rules"] if rule["type"] != "required_linear_history"]
+
+        cases = [(f"methods {methods}", set_methods(methods), "allowed merge methods must be squash and rebase")
+                 for methods in (["merge", "squash"], ["squash"], ["merge", "squash", "rebase"], None)]
+        cases.append(("no linear history", drop_linear_history, "required_linear_history must be present"))
+        for case, edit, message in cases:
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
+                rulesets = self.copy_rulesets(Path(tmp))
+                self.edit_json(rulesets / "1.1.0.json", edit)
+                self.assert_step_fails(rulesets, message)
+
     def test_no_branch_ruleset_requires_signed_landing(self) -> None:
-        for name in ("main.json", "1.x.x.json", "1.0.0.json", "0.1.x.json"):
+        for name in ("main.json", "1.x.x.json", "1.1.0.json", "1.0.0.json", "0.1.x.json"):
             with self.subTest(template=name), tempfile.TemporaryDirectory() as tmp:
                 rulesets = self.copy_rulesets(Path(tmp))
 
