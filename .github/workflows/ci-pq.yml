@@ -12,7 +12,8 @@
 #   That caller lands on main after this part merges;
 # - Full Validation (ci.yml) calls it with aarch64-unit, macos-arm64-unit and
 #   macos-x86_64-unit, and in a second call with pq-functional, for every change
-#   that ci/checks/classify_merge_profile.py says needs them.
+#   that ci/checks/classify_merge_profile.py says needs them, unless the same
+#   tree already passed (doc/development/ci-same-tree-skip.md).
 # The workflow_dispatch trigger below stays for when this file is on main itself;
 # until then GitHub rejects gh workflow run ci-pq.yml.
 # Jobs: aarch64-unit, s390x-unit (big-endian, emulated), macos-arm64-unit,
@@ -238,7 +239,9 @@ jobs:
               summary.write(f"\nSelected jobs: {', '.join(selected) or 'none'} (jobs input: {raw.strip() or 'all'})\n")
 
   unit:
-    name: ${{ matrix.name }}
+    # The fixed prefix keeps a name that the matrix computes from ever equalling
+    # a required check's name (ci/release/key_policy_gate.py refuses it).
+    name: PQ ${{ matrix.name }}
     needs: resolve-source
     if: ${{ needs.resolve-source.outputs.matrix_count != '0' }}
     runs-on: ${{ matrix.runs-on }}
@@ -406,12 +409,36 @@ jobs:
       # Boost and libevent come from depends (see FILE_ENV), not Homebrew.
       # depends needs GNU Make 4, which Homebrew installs as gmake; its gnubin
       # directory makes it the make that 03_test_script.sh runs.
+      # Homebrew stopped building most binary packages for Intel Macs in
+      # September 2026: ccache alone would compile LLVM and Rust there. The
+      # Intel image has Ninja and pkgconf, so that job adds only GNU Make, which
+      # still has a binary package, ccache's own release, and an nproc. ci/retry
+      # needs GNU getopt, which it lacks: 03_test_script.sh would run it only to
+      # download script_assets_tests' data, which this job doesn't run, and skips
+      # that when the directory exists.
       - &INSTALL_HOMEBREW_PACKAGES
         name: Install Homebrew packages
         env:
           HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+          CCACHE_RELEASE: 4.14.4
+          CCACHE_RELEASE_SHA256: de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72
         run: |
-          brew install --quiet coreutils ninja pkgconf gnu-getopt ccache make
+          if [ "$EXPECTED_MACHINE" = x86_64 ]; then
+            brew install --quiet make
+            tools="${RUNNER_TEMP}/tools"
+            archive="${RUNNER_TEMP}/ccache.tar.gz"
+            mkdir -p "$tools"
+            curl --silent --show-error --fail --location --retry 5 --output "$archive" \
+              "https://github.com/ccache/ccache/releases/download/v${CCACHE_RELEASE}/ccache-${CCACHE_RELEASE}-darwin.tar.gz"
+            echo "${CCACHE_RELEASE_SHA256}  ${archive}" | shasum -a 256 -c -
+            tar -xzf "$archive" -C "$tools" --strip-components 1 "ccache-${CCACHE_RELEASE}-darwin/ccache"
+            printf '#!/bin/sh\nexec sysctl -n hw.logicalcpu\n' > "${tools}/nproc"
+            chmod +x "${tools}/nproc"
+            mkdir -p "${BASE_ROOT_DIR}/ci/scratch/qa-assets/unit_test_data"
+            echo "$tools" >> "$GITHUB_PATH"
+          else
+            brew install --quiet coreutils ninja pkgconf gnu-getopt ccache make
+          fi
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
 
       # 03_test_script.sh builds depends for HOST. Set HOST once here, and ask

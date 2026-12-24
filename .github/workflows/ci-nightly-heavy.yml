@@ -121,6 +121,9 @@ concurrency:
   group: nightly-heavy-${{ inputs.source_ref != '' && format('call-{0}-{1}', github.event_name, inputs.source_ref) || github.event_name == 'schedule' && 'nightly-1.x.x' || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   CI_FAILFAST_TEST_LEAVE_DANGLING: 1
   CIRRUS_CACHE_HOST: http://127.0.0.1:12321/
@@ -451,7 +454,9 @@ jobs:
     # direct dispatch follows its inputs. A called run reports its caller's
     # event, so github.event_name alone cannot tell it from a direct one.
     if: ${{ ((inputs.source_ref == '' && github.event_name == 'schedule' && vars.CI_NIGHTLY_HEAVY_RUN_TEST_MATRIX != 'false') || ((inputs.source_ref != '' || github.event_name != 'schedule') && inputs.run_test_matrix)) && needs.resolve-source.outputs.matrix_count != '0' }}
-    name: ${{ matrix.name }}
+    # The fixed prefix keeps a name that the matrix computes from ever equalling
+    # a required check's name (ci/release/key_policy_gate.py refuses it).
+    name: nightly ${{ matrix.name }}
     needs: resolve-source
     runs-on: ${{ github.repository == 'Qbit-Org/qbit' && fromJSON('["self-hosted", "linux", "x64", "qbit-trusted-ci"]') || fromJSON('["self-hosted", "linux", "x64"]') }}
     timeout-minutes: ${{ matrix.timeout-minutes }}
