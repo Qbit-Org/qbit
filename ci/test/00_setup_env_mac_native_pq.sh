@@ -28,9 +28,9 @@ export CTEST_EXPECTED_SUITES="mlkem_tests bip324_tests net_tests"
 export CTEST_REGEX="^(${CTEST_EXPECTED_SUITES// /|})\$"
 # WITH_MLKEM_NATIVE=ON makes losing the native backend a configure error instead
 # of a quiet fall back to portable C.
-# These jobs use the runner image's CMake, which moves on its own. A recent one
-# (seen with 4.5.1) warns about directory-wide commands such as
+# These jobs use the runner's CMake, which moves on its own. A recent one (seen
+# with 4.5.1) has a developer warning about directory-wide commands such as
 # include_directories, which this project and its subtrees use, and
-# 03_test_script.sh makes developer warnings errors. Older versions ignore the
-# option.
-export BITCOIN_CONFIG="-DBUILD_GUI=OFF -DENABLE_WALLET=OFF -DENABLE_IPC=OFF -DWITH_ZMQ=OFF -DREDUCE_EXPORTS=ON -DWITH_MLKEM_NATIVE=ON -Wno-error=non-target-directive"
+# 03_test_script.sh makes developer warnings errors, so undo that here. The
+# option names all of them because CMake 4.4 refuses a category it doesn't know.
+export BITCOIN_CONFIG="-DBUILD_GUI=OFF -DENABLE_WALLET=OFF -DENABLE_IPC=OFF -DWITH_ZMQ=OFF -DREDUCE_EXPORTS=ON -DWITH_MLKEM_NATIVE=ON -Wno-error=dev"
