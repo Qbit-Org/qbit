@@ -34,6 +34,7 @@ from __future__ import annotations
 import contextlib
 import copy
 import io
+import hashlib
 import json
 import os
 import re
@@ -1130,7 +1131,30 @@ class PQWorkflowContractTest(unittest.TestCase):
             (stubs / "brew").chmod(0o755)
             step_env = svc.step_env(workflow, job, step, context)
             step_env.update({"PATH": f"{stubs}:{os.environ['PATH']}", "STUB_LOG": str(stubs / "log"),
-                             "GITHUB_PATH": str(stubs / "github-path")})
+                             "GITHUB_PATH": str(stubs / "github-path"), "RUNNER_TEMP": str(stubs / "temp"),
+                             "BASE_ROOT_DIR": str(stubs / "source")})
+            intel = step_env["EXPECTED_MACHINE"] == "x86_64"
+            tools = stubs / "temp" / "tools"
+            if intel:
+                # ccache's release, as curl would fetch it.
+                name = f"ccache-{step_env['CCACHE_RELEASE']}-darwin"
+                (stubs / "temp").mkdir()
+                (stubs / name).mkdir()
+                (stubs / name / "ccache").write_text("#!/bin/sh\necho stub ccache\n", encoding="utf8")
+                (stubs / name / "ccache").chmod(0o755)
+                archive = stubs / "release.tar.gz"
+                subprocess.run(["tar", "-czf", str(archive), "-C", str(stubs), name], check=True)
+                (stubs / "curl").write_text('#!/bin/sh\nfor url; do :; done\necho "$url" > "$STUB_LOG.url"\n'
+                                            'while [ "$1" != --output ]; do shift; done\n'
+                                            f'cp "{archive}" "$2"\n', encoding="utf8")
+                (stubs / "curl").chmod(0o755)
+                # An archive with another checksum stops the step, and nothing from it is installed.
+                result = svc.run_step(fixture, step, step_env, fixture.root, github_env)
+                self.assertNotEqual(result.returncode, 0, "the checksum was not checked")
+                self.assertFalse((tools / "ccache").exists())
+                self.assertFalse((stubs / "github-path").exists())
+                (stubs / "log").unlink()
+                step_env["CCACHE_RELEASE_SHA256"] = hashlib.sha256(archive.read_bytes()).hexdigest()
             result = svc.run_step(fixture, step, step_env, fixture.root, github_env)
             self.assertEqual(result.returncode, 0, result.stderr)
             installed = (stubs / "log").read_text(encoding="utf8").split()
@@ -1138,7 +1162,29 @@ class PQWorkflowContractTest(unittest.TestCase):
             self.assertIn("make", installed)
             self.assertNotIn("boost", installed)
             self.assertNotIn("libevent", installed)
-            self.assertEqual((stubs / "github-path").read_text(encoding="utf8"), "/stub/opt/make/libexec/gnubin\n")
+            paths = (stubs / "github-path").read_text(encoding="utf8").splitlines()
+            self.assertEqual(paths, [str(tools)] * intel + ["/stub/opt/make/libexec/gnubin"])
+            if intel:
+                # Everything else Homebrew would compile from source there.
+                self.assertEqual(installed[2:], ["make"])
+                self.assertEqual((stubs / "log.url").read_text(encoding="utf8").strip(),
+                                 f"https://github.com/ccache/ccache/releases/download/v{step_env['CCACHE_RELEASE']}/{name}.tar.gz")
+                self.assertEqual(subprocess.run([str(tools / "ccache")], text=True, capture_output=True,
+                                                check=True).stdout, "stub ccache\n")
+                (stubs / "sysctl").write_text('#!/bin/sh\n[ "$*" = "-n hw.logicalcpu" ] && echo 4\n', encoding="utf8")
+                (stubs / "sysctl").chmod(0o755)
+                self.assertEqual(subprocess.run([str(tools / "nproc")], env={"PATH": f"{stubs}:{os.environ['PATH']}"},
+                                                text=True, capture_output=True, check=True).stdout, "4\n")
+                # Without GNU getopt, ci/retry fails; the script's download of
+                # test data must not reach it.
+                data = source_env("./ci/test/00_setup_env.sh", ["DIR_QA_ASSETS"], {"BASE_ROOT_DIR": step_env["BASE_ROOT_DIR"]})
+                block = re.search(r'^if \[ "\$RUN_FUZZ_TESTS" = "true" \]; then\n.*?^fi\n', TEST_SCRIPT.read_text(encoding="utf8"),
+                                  re.MULTILINE | re.DOTALL)
+                self.assertIsNotNone(block)
+                self.assertIn("CI_RETRY_EXE} curl", block.group(0))
+                subprocess.run(["bash", "-e", "-c", block.group(0)], check=True, capture_output=True,
+                               env={"PATH": os.environ["PATH"], "RUN_FUZZ_TESTS": "false", "RUN_UNIT_TESTS": "true",
+                                    "CI_RETRY_EXE": "false", **data})
 
         # HOST and the cache key's id are what depends reports for this build.
         step = svc.find_step(job, DEPENDS_IDENTIFY_STEP)
