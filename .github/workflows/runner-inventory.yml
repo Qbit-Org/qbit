@@ -21,6 +21,7 @@ jobs:
         shell: bash
         run: |
           set +e
+          echo "inventory run at $(date -u +%FT%TZ)"
           echo "== identity"
           hostname; hostname -f 2>/dev/null; id; uname -a; nproc 2>/dev/null; getconf _NPROCESSORS_ONLN
           head -6 /etc/os-release 2>/dev/null
